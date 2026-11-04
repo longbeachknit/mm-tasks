@@ -235,6 +235,11 @@ html,body{max-width:100%;overflow-x:hidden}
 .pit.done{opacity:.6}
 .pit .mv{display:flex;flex-direction:column;gap:3px;flex:none}
 .pit .mv .btn{padding:0 7px}
+/* 第10版：タスクの行の担当者（見た目は小さな札、押すと選択画面） */
+.asg{position:relative;display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:6px;padding:0 6px;background:var(--card);cursor:pointer;white-space:nowrap}
+.asg:hover{border-color:var(--sub)}
+.asg:focus-within{outline:2px solid var(--accent)}
+.asg select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
 /* 第9版：チーム数 */
 .prank .tm{display:inline-flex;align-items:center;gap:4px;font-size:13px}
 .prank .tm .mini{width:58px;background:var(--card)}
@@ -266,7 +271,7 @@ const CONFIG = {
   SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV2cHF0eWJ5Y3F5ZnllYmJ4Zmh1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMyNTg0MTYsImV4cCI6MjEwODgzNDQxNn0.fqJtAK23WT9wAYJDx3hrk-HAjQFvtr_RKopYqHmvnM8',
 };
 
-const APP_VERSION='20261104-111306';   // 反映のたびに変える（新しい版のお知らせに使う）
+const APP_VERSION='20261104-113553';   // 反映のたびに変える（新しい版のお知らせに使う）
 const OPTIONAL_TABLES=['event_colors','prize_sets','prize_items'];   // まだ Supabase に無くてもアプリは動く
 const TABLES = ['members','template_sets','categories','templates','events','tasks','routines','routine_checks','comments','comment_reads','event_colors','prize_sets','prize_items'];
 const S = {members:[],template_sets:[],categories:[],templates:[],events:[],tasks:[],routines:[],routine_checks:[],comments:[],comment_reads:[],event_colors:[],prize_sets:[],prize_items:[],staff:[]};
@@ -556,7 +561,7 @@ function taskRow(t,{showEvent=true}={}){
         <span class="${late?'late':''}">${md(t.due)}・${rel(t.due)}</span>
         ${showEvent?(ev?`<span class="evn" style="--c:${evColor(ev.id)}"><i class="cdot"></i>${esc(evName(ev))}</span>`:'<span>単発タスク</span>'):''}
         ${ui.sort!=='cat'&&t.category?catChip(t.category):''}
-        ${t.assignee?`<span>担当：${esc(memName(t.assignee))}</span>`:`<span class="noone">担当未定</span>`}
+        <label class="asg ${t.assignee?'':'noone'}" title="押すと担当者を変えられます">${t.assignee?`担当：${esc(memName(t.assignee))}`:'担当未定'} ▾<select data-assignee="${t.id}" aria-label="担当者">${memberOptions(t.assignee)}</select></label>
         ${t.effort?`<span>工数${Number(t.effort)}</span>`:''}
         ${t.status==='wip'?`<span class="who edit" style="color:var(--wip)" data-act="editWho" data-id="${t.id}" title="押すと人を変えられます">作業中：${esc(t.wip_by||'（不明）')}</span>`:''}
         ${t.status==='done'?`<span class="who edit" data-act="editWho" data-id="${t.id}" title="押すと人を変えられます">✓ ${esc(t.done_by||'完了')}${t.done_at?'（'+fmtTime(t.done_at)+'）':''}</span>`:''}
@@ -1411,6 +1416,10 @@ const ARRAY_FIELDS=['tpl','link_name','link_url'];
 /* 実績：期間を指定 */
 document.addEventListener('change',e=>{const el=e.target;if(!el.dataset||!el.dataset.rep||!el.value)return;
   if(el.dataset.rep==='from')ui.repFrom=el.value;else ui.repTo=el.value;ui.repSel=null;ui.repScroll=null;render()});
+/* タスクの行で担当者を変える */
+document.addEventListener('change',e=>{const el=e.target;if(!el.dataset||!el.dataset.assignee)return;
+  const t=S.tasks.find(x=>x.id===el.dataset.assignee);if(!t)return;const v=el.value||null;
+  put('tasks',{...t,assignee:v});toast(v?`「${t.title}」の担当を${memName(v)}にしました`:`「${t.title}」の担当を未定にしました`)});
 /* 賞品：手配済みのチェック／予算の上限 */
 document.addEventListener('change',e=>{const el=e.target;
   if(el.dataset&&el.dataset.prizedone){const x=S.prize_items.find(y=>y.id===el.dataset.prizedone);if(x)put('prize_items',{...x,done:el.checked});return}
