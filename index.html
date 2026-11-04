@@ -235,7 +235,6 @@ html,body{max-width:100%;overflow-x:hidden}
 .pit.done{opacity:.6}
 .pit .mv{display:flex;flex-direction:column;gap:3px;flex:none}
 .pit .mv .btn{padding:0 7px}
-@media (max-width:560px){.side{flex-direction:column;align-items:stretch;gap:4px}}
 /* 第9版：チーム数 */
 .prank .tm{display:inline-flex;align-items:center;gap:4px;font-size:13px}
 .prank .tm .mini{width:58px;background:var(--card)}
@@ -267,7 +266,7 @@ const CONFIG = {
   SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV2cHF0eWJ5Y3F5ZnllYmJ4Zmh1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMyNTg0MTYsImV4cCI6MjEwODgzNDQxNn0.fqJtAK23WT9wAYJDx3hrk-HAjQFvtr_RKopYqHmvnM8',
 };
 
-const APP_VERSION='20261104-110020';   // 反映のたびに変える（新しい版のお知らせに使う）
+const APP_VERSION='20261104-111306';   // 反映のたびに変える（新しい版のお知らせに使う）
 const OPTIONAL_TABLES=['event_colors','prize_sets','prize_items'];   // まだ Supabase に無くてもアプリは動く
 const TABLES = ['members','template_sets','categories','templates','events','tasks','routines','routine_checks','comments','comment_reads','event_colors','prize_sets','prize_items'];
 const S = {members:[],template_sets:[],categories:[],templates:[],events:[],tasks:[],routines:[],routine_checks:[],comments:[],comment_reads:[],event_colors:[],prize_sets:[],prize_items:[],staff:[]};
@@ -565,7 +564,7 @@ function taskRow(t,{showEvent=true}={}){
         ${t.memo?`<span>メモ：${esc(t.memo.slice(0,30))}</span>`:''}
       </div>
       ${lk}
-    </div><div class="side"><button class="chatbtn ${nc?'has':''}" data-act="openChat" data-id="${t.id}" title="チャット">チャット${nc?' '+nc:''}${ur?'<i class="rdot"></i>':''}</button>
+    </div><div class="side"><button class="chatbtn ${nc?'has':''}" data-act="openChat" data-id="${t.id}" title="チャット">💬${nc?' '+nc:''}${ur?'<i class="rdot"></i>':''}</button>
       ${isOpen(t)?`<button class="skipbtn" data-act="skip" data-id="${t.id}" title="この大会では不要">不要</button>`:''}</div></div>`;
 }
 /* タスクを「日付ごと」または「カテゴリごと」に見出しをつけて並べる */
@@ -617,7 +616,7 @@ function evStats(ev){
 }
 function evLabels(ev){
   const st=setById(ev.set_id);
-  return [ev.venue&&`<span class="tag gray">場所：${esc(ev.venue)}</span>`,ev.format&&`<span class="tag gray">${esc(ev.format)}</span>`,
+  return [ev.venue&&`<span class="tag gray">📍 ${esc(ev.venue)}</span>`,ev.format&&`<span class="tag gray">${esc(ev.format)}</span>`,
     st&&`<span class="tag">テンプレ：${esc(st.name)}</span>`].filter(Boolean).join(' ');
 }
 function evCard(ev){
@@ -975,9 +974,9 @@ function viewTemplates(){
   const ts=S.templates.filter(t=>t.set_id===ui.setId).sort((a,b)=>a.days-b.days||catIndex(a.category)-catIndex(b.category)||bySort(a,b));
   const usedBy=S.events.filter(e=>e.set_id===ui.setId).length;
   const row=t=>`<tr class="click" data-act="editTemplate" data-id="${t.id}" style="box-shadow:inset 4px 0 0 ${catColor(t.category)}">
-      <td style="white-space:nowrap">${daysLabel(t.days)}</td><td>${esc(t.title)}${t.memo?`<div class="muted">${esc(t.memo)}</div>`:''}${linksOf(t).length?`<div class="muted">リンク：${linksOf(t).map(l=>esc(l.name)).join('・')}</div>`:''}</td>
+      <td style="white-space:nowrap">${daysLabel(t.days)}</td><td>${esc(t.title)}${t.memo?`<div class="muted">${esc(t.memo)}</div>`:''}${linksOf(t).length?`<div class="muted">🔗 ${linksOf(t).map(l=>esc(l.name)).join('・')}</div>`:''}</td>
       <td><input class="mini" type="number" min="0" step="5" value="${Number(t.effort||0)}" data-inline="effort" data-id="${t.id}" title="ここで直接書き換えられます"></td>
-      <td>${ui.sort==='date'?catChip(t.category):''}${t.manual_name||t.manual_url?`<div class="muted">${t.manual_url?'':'リンク未設定：'}${esc(t.manual_name)}</div>`:''}</td></tr>`;
+      <td>${ui.sort==='date'?catChip(t.category):''}${t.manual_name||t.manual_url?`<div class="muted">${t.manual_url?'🔗 ':'リンク未設定：'}${esc(t.manual_name)}</div>`:''}</td></tr>`;
   const head='<tr><th style="width:80px">いつ</th><th>タスク</th><th style="width:90px">工数</th><th style="width:28%">カテゴリ・マニュアル</th></tr>';
   const sumE=a=>a.reduce((x,t)=>x+Number(t.effort||0),0);
   let body;
@@ -1116,7 +1115,7 @@ function openChat(tid){
   const t=S.tasks.find(x=>x.id===tid); if(!t) return; const ev=t.event_id&&evById(t.event_id);
   closeModal();
   const ov=document.createElement('div'); ov.className='ov';
-  ov.innerHTML=`<div class="modal"><div class="row"><h3 style="margin:0;flex:1">${esc(t.title)}</h3><button type="button" class="btn sm" data-act="closeModal">閉じる</button></div>
+  ov.innerHTML=`<div class="modal"><div class="row"><h3 style="margin:0;flex:1">💬 ${esc(t.title)}</h3><button type="button" class="btn sm" data-act="closeModal">閉じる</button></div>
     <div class="muted" style="margin:2px 0 10px">${ev?esc(evName(ev))+'・':''}期限 ${md(t.due)}　<a href="#" data-act="editTask" data-id="${t.id}">タスクの詳細を開く</a></div>
     <div id="thread" data-task="${t.id}">${threadHtml(t.id)}</div></div>`;
   ov.addEventListener('mousedown',e=>{if(e.target===ov) closeModal()});
@@ -1128,7 +1127,7 @@ function viewChat(){
   const ids=chatTaskIds().map(id=>{const cs=commentsOf(id).sort((a,b)=>tms(a.created_at)-tms(b.created_at));return {id,last:cs[cs.length-1],n:cs.length}})
     .sort((a,b)=>tms(b.last.created_at)-tms(a.last.created_at));
   const ur=ids.filter(x=>unreadOf(x.id)).length;
-  return `<div class="muted">タスクごとのチャットの一覧です。新しいチャットは、各タスクの「チャット」ボタンから始められます。</div>
+  return `<div class="muted">タスクごとのチャットの一覧です。新しいチャットは、各タスクの「💬」ボタンから始められます。</div>
     <h2>チャット <span class="n">${ids.length}件${ur?`・未読 ${ur}件`:''}</span></h2>
     ${ids.length?`<div class="list">${ids.map(x=>{const t=S.tasks.find(y=>y.id===x.id),ev=t.event_id&&evById(t.event_id),u=unreadOf(x.id);
       return `<div class="card chatrow ${u?'unread':''}" data-act="openChat" data-id="${x.id}">
@@ -1173,7 +1172,7 @@ function editTask(id,presetEvent){
     if((fd.wip_by||'')!==(base.wip_by||'')) t.wip_by=fd.wip_by||null;
     const ev=t.event_id?evById(t.event_id):null; t.days=ev?diffDays(t.due,ev.date):null;
     put('tasks',t); closeModal(); toast(isNew?'追加しました':'保存しました');
-  },{after:isNew?'':`<h4>チャット</h4><div id="thread" data-task="${base.id}">${threadHtml(base.id)}</div>`,
+  },{after:isNew?'':`<h4>💬 チャット</h4><div id="thread" data-task="${base.id}">${threadHtml(base.id)}</div>`,
     danger:isNew?null:{label:'このタスクを削除',fn:()=>{if(confirm(`「${base.title}」を削除します。元に戻せません。よろしいですか？`)){del('comments',commentsOf(base.id).map(c=>c.id));del('tasks',base.id);closeModal()}}}});
 }
 
