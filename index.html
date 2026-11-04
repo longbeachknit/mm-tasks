@@ -235,6 +235,7 @@ html,body{max-width:100%;overflow-x:hidden}
 .pit.done{opacity:.6}
 .pit .mv{display:flex;flex-direction:column;gap:3px;flex:none}
 .pit .mv .btn{padding:0 7px}
+@media (max-width:560px){.side{flex-direction:column;align-items:stretch;gap:4px}}
 /* 第9版：チーム数 */
 .prank .tm{display:inline-flex;align-items:center;gap:4px;font-size:13px}
 .prank .tm .mini{width:58px;background:var(--card)}
@@ -266,7 +267,7 @@ const CONFIG = {
   SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV2cHF0eWJ5Y3F5ZnllYmJ4Zmh1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMyNTg0MTYsImV4cCI6MjEwODgzNDQxNn0.fqJtAK23WT9wAYJDx3hrk-HAjQFvtr_RKopYqHmvnM8',
 };
 
-const APP_VERSION='20261104-105803';   // 反映のたびに変える（新しい版のお知らせに使う）
+const APP_VERSION='20261104-110020';   // 反映のたびに変える（新しい版のお知らせに使う）
 const OPTIONAL_TABLES=['event_colors','prize_sets','prize_items'];   // まだ Supabase に無くてもアプリは動く
 const TABLES = ['members','template_sets','categories','templates','events','tasks','routines','routine_checks','comments','comment_reads','event_colors','prize_sets','prize_items'];
 const S = {members:[],template_sets:[],categories:[],templates:[],events:[],tasks:[],routines:[],routine_checks:[],comments:[],comment_reads:[],event_colors:[],prize_sets:[],prize_items:[],staff:[]};
@@ -546,7 +547,7 @@ function taskRow(t,{showEvent=true}={}){
   const ev=t.event_id?evById(t.event_id):null;
   const nc=commentsOf(t.id).length, ur=unreadOf(t.id);
   const lks=[...(t.manual_url?[{name:'マニュアル',url:t.manual_url}]:[]),...linksOf(t)];
-  const pz=t.category==='賞品'&&t.event_id?`<a class="man" href="#" data-act="openPrize" data-id="${t.event_id}">🏆 賞品シート</a>`:'';
+  const pz=t.category==='賞品'&&t.event_id?`<a class="man" href="#" data-act="openPrize" data-id="${t.event_id}">賞品シート</a>`:'';
   const lk=lks.length||t.manual_name||pz?`<div class="lk">${pz}${lks.map(l=>`<a class="man" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.name)}を見る</a>`).join('')}${!t.manual_url&&t.manual_name?'<span class="man none" title="リンク未設定">マニュアル未設定</span>':''}</div>`:'';
   return `<div class="task st-${t.status} ${late?'late':''}" style="--c:${catColor(t.category)}">
     <button class="st" data-act="cycle" data-id="${t.id}" title="${STATUS[t.status][1]}（押すと切り替え）">${STATUS[t.status][0]}</button>
@@ -561,10 +562,10 @@ function taskRow(t,{showEvent=true}={}){
         ${t.status==='wip'?`<span class="who edit" style="color:var(--wip)" data-act="editWho" data-id="${t.id}" title="押すと人を変えられます">作業中：${esc(t.wip_by||'（不明）')}</span>`:''}
         ${t.status==='done'?`<span class="who edit" data-act="editWho" data-id="${t.id}" title="押すと人を変えられます">✓ ${esc(t.done_by||'完了')}${t.done_at?'（'+fmtTime(t.done_at)+'）':''}</span>`:''}
         ${t.status==='skip'?`<span class="edit who" style="color:var(--sub)" data-act="editWho" data-id="${t.id}">不要${t.done_by?'（'+esc(t.done_by)+'）':''}</span>`:''}
-        ${t.memo?`<span>📝 ${esc(t.memo.slice(0,30))}</span>`:''}
+        ${t.memo?`<span>メモ：${esc(t.memo.slice(0,30))}</span>`:''}
       </div>
       ${lk}
-    </div><div class="side"><button class="chatbtn ${nc?'has':''}" data-act="openChat" data-id="${t.id}" title="チャット">💬${nc?' '+nc:''}${ur?'<i class="rdot"></i>':''}</button>
+    </div><div class="side"><button class="chatbtn ${nc?'has':''}" data-act="openChat" data-id="${t.id}" title="チャット">チャット${nc?' '+nc:''}${ur?'<i class="rdot"></i>':''}</button>
       ${isOpen(t)?`<button class="skipbtn" data-act="skip" data-id="${t.id}" title="この大会では不要">不要</button>`:''}</div></div>`;
 }
 /* タスクを「日付ごと」または「カテゴリごと」に見出しをつけて並べる */
@@ -573,7 +574,7 @@ function grouped(ts,{ev=null,showEvent=true,headless=false}={}){
   if(ui.sort==='cat'){
     const cats=[...new Set(ts.map(x=>x.category||'（カテゴリなし）'))].sort((a,b)=>catIndex(a)-catIndex(b));
     return cats.map(c=>{const items=ts.filter(x=>(x.category||'（カテゴリなし）')===c);const d=items.filter(x=>!isOpen(x)).length;
-      return `<div class="dayhead cathead" style="--c:${catColor(c)}">${esc(c)}　<span class="n">${ev?`完了 ${d}/${items.length}`:`${items.length}件`}</span>${ev&&c==='賞品'?`<span class="sp"></span><button class="btn sm" data-act="openPrize" data-id="${ev.id}">🏆 賞品シート</button>`:''}</div>
+      return `<div class="dayhead cathead" style="--c:${catColor(c)}">${esc(c)}　<span class="n">${ev?`完了 ${d}/${items.length}`:`${items.length}件`}</span>${ev&&c==='賞品'?`<span class="sp"></span><button class="btn sm" data-act="openPrize" data-id="${ev.id}">賞品シート</button>`:''}</div>
         <div class="list">${items.map(x=>taskRow(x,{showEvent})).join('')}</div>`}).join('');
   }
   if(headless) return `<div class="list">${ts.map(x=>taskRow(x,{showEvent})).join('')}</div>`;
@@ -616,7 +617,7 @@ function evStats(ev){
 }
 function evLabels(ev){
   const st=setById(ev.set_id);
-  return [ev.venue&&`<span class="tag gray">📍 ${esc(ev.venue)}</span>`,ev.format&&`<span class="tag gray">${esc(ev.format)}</span>`,
+  return [ev.venue&&`<span class="tag gray">場所：${esc(ev.venue)}</span>`,ev.format&&`<span class="tag gray">${esc(ev.format)}</span>`,
     st&&`<span class="tag">テンプレ：${esc(st.name)}</span>`].filter(Boolean).join(' ');
 }
 function evCard(ev){
@@ -628,7 +629,7 @@ function evCard(ev){
     <div class="muted">${n>0?`大会まであと${n}日`:n===0?'今日が大会日':'終了'}</div>
     <div class="prog"><i style="width:${s.total?Math.round(s.closed/s.total*100):0}%"></i></div>
     <div class="meta"><span>完了 ${s.closed}/${s.total}${s.skip?`（うち不要${s.skip}）`:''}</span>${s.remain?`<span>残り工数 ${fmtMin(s.remain)}</span>`:''}${s.late?`<span class="late">期限切れ ${s.late}件</span>`:''}${s.noone&&n>=0?`<span class="noone">担当未定 ${s.noone}件</span>`:''}</div>
-    <div class="row" style="margin-top:8px"><button class="btn sm" data-act="openPrize" data-from="list" data-id="${ev.id}">🏆 賞品シート${prizeOf('event',ev.id).length?'（'+yen(prizeSum(prizeOf('event',ev.id)))+'）':''}</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" data-act="openPrize" data-from="list" data-id="${ev.id}">賞品シート${prizeOf('event',ev.id).length?'（'+yen(prizeSum(prizeOf('event',ev.id)))+'）':''}</button></div>
   </div>`;
 }
 
@@ -643,7 +644,7 @@ function viewHome(){
   const since=new Date(Date.now()-7*864e5).toISOString();
   const recent=S.comments.filter(c=>c.created_at>=since).sort((a,b)=>a.created_at>b.created_at?-1:1).slice(0,6);
   return `${toolbar()}
-    <h2>期限切れ <span class="n">${late.length}件</span></h2>${section(late,'期限切れはありません 🎉',{headless:true})}
+    <h2>期限切れ <span class="n">${late.length}件</span></h2>${section(late,'期限切れはありません',{headless:true})}
     <h2>今日まで <span class="n">${md(t)}・${now.length}件</span></h2>${section(now,'今日が期限のタスクはありません',{headless:true})}
     <h2>今日のルーティン</h2>${listOr(rts,r=>routineRow(r,t),'今日のルーティンはありません')}
     ${todayDone()}
@@ -753,14 +754,14 @@ function viewEvent(){
   return `<div class="row"><button class="btn sm" data-act="back">← 大会一覧</button></div>
     <div class="card" style="margin-top:10px;border-left:4px solid ${evColor(ev.id)}">
       <div class="row"><h2 style="margin:0">${esc(evName(ev))}</h2><span class="sp"></span>
-        <button class="btn sm" data-act="openPrize" data-id="${ev.id}">🏆 賞品シート${prizeOf('event',ev.id).length?'（'+yen(prizeSum(prizeOf('event',ev.id)))+'）':''}</button>
+        <button class="btn sm" data-act="openPrize" data-id="${ev.id}">賞品シート${prizeOf('event',ev.id).length?'（'+yen(prizeSum(prizeOf('event',ev.id)))+'）':''}</button>
         <button class="btn sm" data-act="editEvent" data-id="${ev.id}">大会情報を編集</button></div>
       ${ev.short?`<div class="evsub">${esc(ev.name)}</div>`:''}
       <div class="muted">${md(ev.date)}・${rel(ev.date)}</div>
       <div class="row" style="gap:4px;margin-top:4px">${evLabels(ev)}</div>
       <div class="prog"><i style="width:${s.total?Math.round(s.closed/s.total*100):0}%"></i></div>
       <div class="meta"><span>完了 ${s.closed}/${s.total}${s.skip?`（うち不要${s.skip}）`:''}</span>${s.remain?`<span>残り工数 ${fmtMin(s.remain)}</span>`:''}${s.late?`<span class="late">期限切れ ${s.late}件</span>`:''}${s.noone?`<span class="noone">担当未定 ${s.noone}件</span>`:''}</div>
-      ${ev.memo?`<div class="muted" style="margin-top:6px">📝 ${esc(ev.memo)}</div>`:''}
+      ${ev.memo?`<div class="muted" style="margin-top:6px">メモ：${esc(ev.memo)}</div>`:''}
       <div class="catprog">${[...new Set(ts.map(x=>x.category))].sort((a,b)=>catIndex(a)-catIndex(b)).map(c=>{const it=ts.filter(x=>x.category===c),dn=it.filter(x=>!isOpen(x)).length;
         return `<span class="cp ${dn===it.length?'done':''}" style="--c:${catColor(c)}" data-act="sort" data-id="cat">${esc(c)} ${dn}/${it.length}</span>`}).join('')}</div>
     </div>
@@ -795,7 +796,7 @@ function viewPrize(){
   const fx=xs.filter(x=>x.fixed), og=xs.filter(x=>!x.fixed), total=prizeSum(xs), bud=isEv?t.ev.prize_budget:null;
   const toTasks=`<button class="btn sm" data-act="openEvent" data-id="${t.id}">${isEv?esc(evName(t.ev)):''}のタスク</button>`;
   const head=isEv?`<div class="row">${ui.tab==='prizes'?`<button class="btn sm" data-act="prizeBack">← 賞品シート一覧</button>${toTasks}`:ui.prizeFromList?`<button class="btn sm" data-act="prizeBack">← 大会一覧</button>${toTasks}`:`<button class="btn sm" data-act="openEvent" data-id="${t.ev.id}">← ${esc(evName(t.ev))}のタスク</button>`}</div>
-      <div class="row" style="margin-top:10px"><h2 style="margin:0">🏆 ${esc(evName(t.ev))} の賞品シート</h2><span class="muted">${md(t.ev.date)}・${rel(t.ev.date)}</span></div>`
+      <div class="row" style="margin-top:10px"><h2 style="margin:0">${esc(evName(t.ev))} の賞品シート</h2><span class="muted">${md(t.ev.date)}・${rel(t.ev.date)}</span></div>`
     :`<div class="row"><button class="btn sm" data-act="prizeBack">← テンプレ一覧</button></div>
       <div class="row" style="margin-top:10px"><h2 style="margin:0">賞品テンプレ：${esc(t.set.name)}</h2><span class="sp"></span><button class="btn sm" data-act="editPrizeSet" data-id="${t.set.id}">名前・説明を変更</button></div>
       ${t.set.memo?`<div class="muted">${esc(t.set.memo)}</div>`:''}`;
@@ -804,7 +805,7 @@ function viewPrize(){
       <div class="b" data-act="editPrize" data-id="${x.id}">
         <div class="pn">${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name||'（名前なし）')} ↗</a>`:esc(x.name||'（名前なし）')}
           <span class="tag ${x.fixed?'':'gray'}">${x.fixed?'固定':'オリジナル'}</span></div>
-        <div class="meta"><span>${yen(x.price)} × ${Number(x.qty||0)}個 × ${teamsOf(t.ev||t.set,rk(x))}チーム（計${Number(x.qty||0)*teamsOf(t.ev||t.set,rk(x))}個）＝ <b style="color:var(--ink)">${yen(prizeSub(x))}</b></span>${x.memo?`<span>📝 ${esc(x.memo)}</span>`:''}</div>
+        <div class="meta"><span>${yen(x.price)} × ${Number(x.qty||0)}個 × ${teamsOf(t.ev||t.set,rk(x))}チーム（計${Number(x.qty||0)*teamsOf(t.ev||t.set,rk(x))}個）＝ <b style="color:var(--ink)">${yen(prizeSub(x))}</b></span>${x.memo?`<span>メモ：${esc(x.memo)}</span>`:''}</div>
         ${x.manual_url?`<div class="lk"><a class="man" href="${esc(x.manual_url)}" target="_blank" rel="noopener">${esc(x.manual_name||'発注マニュアル')}を見る</a></div>`:x.manual_name?`<div class="lk"><span class="man none">${esc(x.manual_name)}（リンク未設定）</span></div>`:''}
       </div>
       <div class="mv"><button class="btn sm" data-act="prizeMove" data-id="${x.id}" data-dir="-1">↑</button><button class="btn sm" data-act="prizeMove" data-id="${x.id}" data-dir="1">↓</button></div></div>`;
@@ -818,7 +819,7 @@ function viewPrize(){
       <div class="card"><div class="muted">手配済み</div><b>${xs.filter(x=>x.done).length}/${xs.length}</b></div>`:''}
     </div>
     <div class="row" style="margin-top:12px">
-      ${isEv?`<button class="btn sm" data-act="prizeLoad">📥 テンプレから読み込む</button><button class="btn sm" data-act="prizeSave">📤 テンプレとして保存</button>`:''}
+      ${isEv?`<button class="btn sm" data-act="prizeLoad">テンプレから読み込む</button><button class="btn sm" data-act="prizeSave">テンプレとして保存</button>`:''}
       <span class="sp"></span><button class="btn pri sm" data-act="newPrize" data-rank="">＋ 賞品を追加</button></div>
     ${g.length?g.map((r,i)=>`<div class="prank">
       <div class="ph"><div class="row"><b>${esc(r.rank)}</b><label class="tm"><input class="mini" type="number" min="0" step="1" value="${teamsOf(t.ev||t.set,r.rank)}" data-inline="prizeTeams" data-rank="${esc(r.rank)}" title="この順位のチーム数">チーム</label><span class="sp"></span><b class="rt">${yen(prizeSum(r.items))}</b></div>
@@ -826,7 +827,7 @@ function viewPrize(){
         <button class="btn sm" data-act="rankMove" data-id="${esc(r.rank)}" data-dir="-1" ${i===0?'disabled':''}>↑</button><button class="btn sm" data-act="rankMove" data-id="${esc(r.rank)}" data-dir="1" ${i===g.length-1?'disabled':''}>↓</button>
         <button class="btn sm" data-act="newPrize" data-rank="${esc(r.rank==='（順位なし）'?'':r.rank)}">＋ この順位に追加</button></div></div>
       <div class="list">${r.items.map(item).join('')}</div></div>`).join('')
-    :`<div class="empty">${isEv?'まだ賞品がありません。「📥 テンプレから読み込む」で、いつもの賞品をまとめて入れられます。':'まだ賞品がありません。「＋ 賞品を追加」から入れてください。'}</div>`}
+    :`<div class="empty">${isEv?'まだ賞品がありません。「テンプレから読み込む」で、いつもの賞品をまとめて入れられます。':'まだ賞品がありません。「＋ 賞品を追加」から入れてください。'}</div>`}
     ${xs.length?`<div class="card" style="margin-top:14px"><div class="row"><b>合計</b><span class="sp"></span><b style="font-size:18px">${yen(total)}</b></div>
       ${g.map(r=>`<div class="row" style="flex-wrap:nowrap;margin-top:2px"><span>${esc(r.rank)}</span><span class="muted">${teamsOf(t.ev||t.set,r.rank)}チーム</span><span class="sp"></span><b>${yen(prizeSum(r.items))}</b></div>`).join('')}</div>`:''}`;
 }
@@ -950,7 +951,7 @@ function viewCalendar(){
       <button class="btn sm" data-act="calMove" data-id="0">今月</button></div>
     <div class="cal">${WD.map(w=>`<div class="wd">${w}</div>`).join('')}${cells}</div>
     <h2>${md(sd)} の予定</h2>
-    ${dEvs.map(e=>`<div class="card ev" data-act="openEvent" data-id="${e.id}" style="border-left:4px solid ${evColor(e.id)};margin-bottom:6px"><span class="nm">🏆 ${esc(evName(e))}</span>（大会日）</div>`).join('')}
+    ${dEvs.map(e=>`<div class="card ev" data-act="openEvent" data-id="${e.id}" style="border-left:4px solid ${evColor(e.id)};margin-bottom:6px"><span class="nm">${esc(evName(e))}</span>（大会日）</div>`).join('')}
     ${section(dTs,'この日が期限のタスクはありません',{headless:true})}
     ${dRts.length?`<div class="dayhead">ルーティン</div><div class="list">${dRts.map(r=>routineRow(r,sd)).join('')}</div>`:''}`;
 }
@@ -974,9 +975,9 @@ function viewTemplates(){
   const ts=S.templates.filter(t=>t.set_id===ui.setId).sort((a,b)=>a.days-b.days||catIndex(a.category)-catIndex(b.category)||bySort(a,b));
   const usedBy=S.events.filter(e=>e.set_id===ui.setId).length;
   const row=t=>`<tr class="click" data-act="editTemplate" data-id="${t.id}" style="box-shadow:inset 4px 0 0 ${catColor(t.category)}">
-      <td style="white-space:nowrap">${daysLabel(t.days)}</td><td>${esc(t.title)}${t.memo?`<div class="muted">${esc(t.memo)}</div>`:''}${linksOf(t).length?`<div class="muted">🔗 ${linksOf(t).map(l=>esc(l.name)).join('・')}</div>`:''}</td>
+      <td style="white-space:nowrap">${daysLabel(t.days)}</td><td>${esc(t.title)}${t.memo?`<div class="muted">${esc(t.memo)}</div>`:''}${linksOf(t).length?`<div class="muted">リンク：${linksOf(t).map(l=>esc(l.name)).join('・')}</div>`:''}</td>
       <td><input class="mini" type="number" min="0" step="5" value="${Number(t.effort||0)}" data-inline="effort" data-id="${t.id}" title="ここで直接書き換えられます"></td>
-      <td>${ui.sort==='date'?catChip(t.category):''}${t.manual_name||t.manual_url?`<div class="muted">${t.manual_url?'🔗':'⚠️ リンク未設定'} ${esc(t.manual_name)}</div>`:''}</td></tr>`;
+      <td>${ui.sort==='date'?catChip(t.category):''}${t.manual_name||t.manual_url?`<div class="muted">${t.manual_url?'':'リンク未設定：'}${esc(t.manual_name)}</div>`:''}</td></tr>`;
   const head='<tr><th style="width:80px">いつ</th><th>タスク</th><th style="width:90px">工数</th><th style="width:28%">カテゴリ・マニュアル</th></tr>';
   const sumE=a=>a.reduce((x,t)=>x+Number(t.effort||0),0);
   let body;
@@ -994,7 +995,7 @@ function viewTemplates(){
     <div class="row" style="margin-top:8px">${sortChips()}<span class="sp"></span><button class="btn pri sm" data-act="newTemplate">＋ このテンプレにタスクを追加</button></div>
     ${ts.length?body:'<div class="empty">まだタスクがありません</div>'}`:''}
     <h2>賞品テンプレ</h2>
-    <div class="muted" style="margin-bottom:6px">毎回同じ賞品を、順位の並びごと保存しておけます。大会の「🏆 賞品シート」から読み込めます。</div>
+    <div class="muted" style="margin-bottom:6px">毎回同じ賞品を、順位の並びごと保存しておけます。大会の「賞品シート」から読み込めます。</div>
     <div class="list">${prizeSets().map(p=>{const it=prizeOf('set',p.id);return `<div class="card ev" data-act="openPrizeSet" data-id="${p.id}">
       <div class="row"><span class="nm">${esc(p.name)}</span><span class="sp"></span><span class="muted">${it.length}品・${yen(prizeSum(it))}</span></div>${p.memo?`<div class="muted">${esc(p.memo)}</div>`:''}</div>`}).join('')||'<div class="empty">まだありません</div>'}</div>
     <div class="row" style="margin-top:8px"><button class="btn sm" data-act="newPrizeSet">＋ 新しい賞品テンプレ</button></div>
@@ -1115,7 +1116,7 @@ function openChat(tid){
   const t=S.tasks.find(x=>x.id===tid); if(!t) return; const ev=t.event_id&&evById(t.event_id);
   closeModal();
   const ov=document.createElement('div'); ov.className='ov';
-  ov.innerHTML=`<div class="modal"><div class="row"><h3 style="margin:0;flex:1">💬 ${esc(t.title)}</h3><button type="button" class="btn sm" data-act="closeModal">閉じる</button></div>
+  ov.innerHTML=`<div class="modal"><div class="row"><h3 style="margin:0;flex:1">${esc(t.title)}</h3><button type="button" class="btn sm" data-act="closeModal">閉じる</button></div>
     <div class="muted" style="margin:2px 0 10px">${ev?esc(evName(ev))+'・':''}期限 ${md(t.due)}　<a href="#" data-act="editTask" data-id="${t.id}">タスクの詳細を開く</a></div>
     <div id="thread" data-task="${t.id}">${threadHtml(t.id)}</div></div>`;
   ov.addEventListener('mousedown',e=>{if(e.target===ov) closeModal()});
@@ -1127,7 +1128,7 @@ function viewChat(){
   const ids=chatTaskIds().map(id=>{const cs=commentsOf(id).sort((a,b)=>tms(a.created_at)-tms(b.created_at));return {id,last:cs[cs.length-1],n:cs.length}})
     .sort((a,b)=>tms(b.last.created_at)-tms(a.last.created_at));
   const ur=ids.filter(x=>unreadOf(x.id)).length;
-  return `<div class="muted">タスクごとのチャットの一覧です。新しいチャットは、各タスクの「💬」ボタンから始められます。</div>
+  return `<div class="muted">タスクごとのチャットの一覧です。新しいチャットは、各タスクの「チャット」ボタンから始められます。</div>
     <h2>チャット <span class="n">${ids.length}件${ur?`・未読 ${ur}件`:''}</span></h2>
     ${ids.length?`<div class="list">${ids.map(x=>{const t=S.tasks.find(y=>y.id===x.id),ev=t.event_id&&evById(t.event_id),u=unreadOf(x.id);
       return `<div class="card chatrow ${u?'unread':''}" data-act="openChat" data-id="${x.id}">
@@ -1172,7 +1173,7 @@ function editTask(id,presetEvent){
     if((fd.wip_by||'')!==(base.wip_by||'')) t.wip_by=fd.wip_by||null;
     const ev=t.event_id?evById(t.event_id):null; t.days=ev?diffDays(t.due,ev.date):null;
     put('tasks',t); closeModal(); toast(isNew?'追加しました':'保存しました');
-  },{after:isNew?'':`<h4>💬 チャット</h4><div id="thread" data-task="${base.id}">${threadHtml(base.id)}</div>`,
+  },{after:isNew?'':`<h4>チャット</h4><div id="thread" data-task="${base.id}">${threadHtml(base.id)}</div>`,
     danger:isNew?null:{label:'このタスクを削除',fn:()=>{if(confirm(`「${base.title}」を削除します。元に戻せません。よろしいですか？`)){del('comments',commentsOf(base.id).map(c=>c.id));del('tasks',base.id);closeModal()}}}});
 }
 
