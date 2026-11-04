@@ -226,7 +226,7 @@ html,body{max-width:100%;overflow-x:hidden}
 @media (max-width:760px){input,select,textarea{font-size:16px!important}}
 /* 第8版：賞品シート */
 .prank{margin-top:14px}
-.prank .ph{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--accent-soft);border-left:4px solid var(--accent);border-radius:0 8px 8px 0;padding:5px 8px;margin-bottom:6px}
+.prank .ph{display:flex;flex-direction:column;gap:4px;background:var(--accent-soft);border-left:4px solid var(--accent);border-radius:0 8px 8px 0;padding:5px 8px;margin-bottom:6px}
 .pit{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
 .pit>input{margin-top:4px!important;width:18px!important;height:18px}
 .pit .b{flex:1;min-width:0;cursor:pointer}
@@ -235,6 +235,10 @@ html,body{max-width:100%;overflow-x:hidden}
 .pit.done{opacity:.6}
 .pit .mv{display:flex;flex-direction:column;gap:3px;flex:none}
 .pit .mv .btn{padding:0 7px}
+/* 第9版：チーム数 */
+.prank .tm{display:inline-flex;align-items:center;gap:4px;font-size:13px}
+.prank .tm .mini{width:58px;background:var(--card)}
+.prank .rt{font-size:17px}
 /* 第7版：モルマニの黄色を、うすく・ひかえめに */
 :root{--bg:#FAF9F3;--line:#E8E5D9;--accent-soft:#FFF5D1}
 @media (prefers-color-scheme:dark){:root{--accent-soft:#2f2a16}}
@@ -262,7 +266,7 @@ const CONFIG = {
   SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV2cHF0eWJ5Y3F5ZnllYmJ4Zmh1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMyNTg0MTYsImV4cCI6MjEwODgzNDQxNn0.fqJtAK23WT9wAYJDx3hrk-HAjQFvtr_RKopYqHmvnM8',
 };
 
-const APP_VERSION='20261030-183015';   // 反映のたびに変える（新しい版のお知らせに使う）
+const APP_VERSION='20261104-105803';   // 反映のたびに変える（新しい版のお知らせに使う）
 const OPTIONAL_TABLES=['event_colors','prize_sets','prize_items'];   // まだ Supabase に無くてもアプリは動く
 const TABLES = ['members','template_sets','categories','templates','events','tasks','routines','routine_checks','comments','comment_reads','event_colors','prize_sets','prize_items'];
 const S = {members:[],template_sets:[],categories:[],templates:[],events:[],tasks:[],routines:[],routine_checks:[],comments:[],comment_reads:[],event_colors:[],prize_sets:[],prize_items:[],staff:[]};
@@ -624,6 +628,7 @@ function evCard(ev){
     <div class="muted">${n>0?`大会まであと${n}日`:n===0?'今日が大会日':'終了'}</div>
     <div class="prog"><i style="width:${s.total?Math.round(s.closed/s.total*100):0}%"></i></div>
     <div class="meta"><span>完了 ${s.closed}/${s.total}${s.skip?`（うち不要${s.skip}）`:''}</span>${s.remain?`<span>残り工数 ${fmtMin(s.remain)}</span>`:''}${s.late?`<span class="late">期限切れ ${s.late}件</span>`:''}${s.noone&&n>=0?`<span class="noone">担当未定 ${s.noone}件</span>`:''}</div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" data-act="openPrize" data-from="list" data-id="${ev.id}">🏆 賞品シート${prizeOf('event',ev.id).length?'（'+yen(prizeSum(prizeOf('event',ev.id)))+'）':''}</button></div>
   </div>`;
 }
 
@@ -767,7 +772,12 @@ function viewEvent(){
 const yen=n=>'¥'+Number(n||0).toLocaleString('ja-JP');
 const prizeSets=()=>[...S.prize_sets].sort(bySort);
 const prizeOf=(kind,id)=>S.prize_items.filter(x=>kind==='event'?x.event_id===id:x.set_id===id).sort((a,b)=>(a.sort||0)-(b.sort||0));
-const prizeSub=x=>Number(x.price||0)*Number(x.qty||0);
+const rk=x=>x.rank||'（順位なし）';
+const prizeOwner=x=>x.event_id?evById(x.event_id):S.prize_sets.find(p=>p.id===x.set_id);
+const teamsMap=o=>(o&&o.prize_teams)||{};
+const teamsOf=(o,rank)=>{const v=teamsMap(o)[rank];return v==null?1:Number(v)};   // 書いていない順位は1チーム
+const prizeUnit=x=>Number(x.price||0)*Number(x.qty||0);   // 1チームぶん
+const prizeSub=x=>prizeUnit(x)*teamsOf(prizeOwner(x),rk(x));
 const prizeSum=xs=>xs.reduce((a,x)=>a+prizeSub(x),0);
 const RANKS=['優勝','準優勝','3位','4位','5位','ベスト8','特別賞','ブービー賞','参加賞'];
 function prizeTarget(){const p=ui.prize;return p?{...p,ev:p.kind==='event'?evById(p.id):null,set:p.kind==='set'?S.prize_sets.find(x=>x.id===p.id):null}:null}
@@ -780,10 +790,11 @@ function prizeMove(id,dir){const x=S.prize_items.find(y=>y.id===id);if(!x)return
 function rankMove(rank,dir){const t=prizeTarget();const g=prizeGroups(prizeOf(t.kind,t.id));const i=g.findIndex(r=>r.rank===rank),j=i+dir;if(j<0||j>=g.length)return;
   [g[i],g[j]]=[g[j],g[i]];renumber(g.flatMap(r=>r.items))}
 function viewPrize(){
-  const t=prizeTarget(); if(!t||(!t.ev&&!t.set)){ui.prize=null;return ui.tab==='events'?viewEvents():viewTemplates()}
+  const t=prizeTarget(); if(!t||(!t.ev&&!t.set)){ui.prize=null;return ui.tab==='events'?viewEvents():ui.tab==='prizes'?viewPrizes():viewTemplates()}
   const xs=prizeOf(t.kind,t.id), g=prizeGroups(xs), isEv=t.kind==='event';
   const fx=xs.filter(x=>x.fixed), og=xs.filter(x=>!x.fixed), total=prizeSum(xs), bud=isEv?t.ev.prize_budget:null;
-  const head=isEv?`<div class="row"><button class="btn sm" data-act="openEvent" data-id="${t.ev.id}">← ${esc(evName(t.ev))}のタスク</button></div>
+  const toTasks=`<button class="btn sm" data-act="openEvent" data-id="${t.id}">${isEv?esc(evName(t.ev)):''}のタスク</button>`;
+  const head=isEv?`<div class="row">${ui.tab==='prizes'?`<button class="btn sm" data-act="prizeBack">← 賞品シート一覧</button>${toTasks}`:ui.prizeFromList?`<button class="btn sm" data-act="prizeBack">← 大会一覧</button>${toTasks}`:`<button class="btn sm" data-act="openEvent" data-id="${t.ev.id}">← ${esc(evName(t.ev))}のタスク</button>`}</div>
       <div class="row" style="margin-top:10px"><h2 style="margin:0">🏆 ${esc(evName(t.ev))} の賞品シート</h2><span class="muted">${md(t.ev.date)}・${rel(t.ev.date)}</span></div>`
     :`<div class="row"><button class="btn sm" data-act="prizeBack">← テンプレ一覧</button></div>
       <div class="row" style="margin-top:10px"><h2 style="margin:0">賞品テンプレ：${esc(t.set.name)}</h2><span class="sp"></span><button class="btn sm" data-act="editPrizeSet" data-id="${t.set.id}">名前・説明を変更</button></div>
@@ -793,7 +804,7 @@ function viewPrize(){
       <div class="b" data-act="editPrize" data-id="${x.id}">
         <div class="pn">${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name||'（名前なし）')} ↗</a>`:esc(x.name||'（名前なし）')}
           <span class="tag ${x.fixed?'':'gray'}">${x.fixed?'固定':'オリジナル'}</span></div>
-        <div class="meta"><span>${yen(x.price)} × ${Number(x.qty||0)}個 ＝ <b style="color:var(--ink)">${yen(prizeSub(x))}</b></span>${x.memo?`<span>📝 ${esc(x.memo)}</span>`:''}</div>
+        <div class="meta"><span>${yen(x.price)} × ${Number(x.qty||0)}個 × ${teamsOf(t.ev||t.set,rk(x))}チーム（計${Number(x.qty||0)*teamsOf(t.ev||t.set,rk(x))}個）＝ <b style="color:var(--ink)">${yen(prizeSub(x))}</b></span>${x.memo?`<span>📝 ${esc(x.memo)}</span>`:''}</div>
         ${x.manual_url?`<div class="lk"><a class="man" href="${esc(x.manual_url)}" target="_blank" rel="noopener">${esc(x.manual_name||'発注マニュアル')}を見る</a></div>`:x.manual_name?`<div class="lk"><span class="man none">${esc(x.manual_name)}（リンク未設定）</span></div>`:''}
       </div>
       <div class="mv"><button class="btn sm" data-act="prizeMove" data-id="${x.id}" data-dir="-1">↑</button><button class="btn sm" data-act="prizeMove" data-id="${x.id}" data-dir="1">↓</button></div></div>`;
@@ -810,13 +821,34 @@ function viewPrize(){
       ${isEv?`<button class="btn sm" data-act="prizeLoad">📥 テンプレから読み込む</button><button class="btn sm" data-act="prizeSave">📤 テンプレとして保存</button>`:''}
       <span class="sp"></span><button class="btn pri sm" data-act="newPrize" data-rank="">＋ 賞品を追加</button></div>
     ${g.length?g.map((r,i)=>`<div class="prank">
-      <div class="ph"><b>${esc(r.rank)}</b><span class="muted">${r.items.length}品・${yen(prizeSum(r.items))}</span><span class="sp"></span>
+      <div class="ph"><div class="row"><b>${esc(r.rank)}</b><label class="tm"><input class="mini" type="number" min="0" step="1" value="${teamsOf(t.ev||t.set,r.rank)}" data-inline="prizeTeams" data-rank="${esc(r.rank)}" title="この順位のチーム数">チーム</label><span class="sp"></span><b class="rt">${yen(prizeSum(r.items))}</b></div>
+        <div class="row"><span class="muted">${r.items.length}品・1チーム ${yen(r.items.reduce((a,x)=>a+prizeUnit(x),0))}</span><span class="sp"></span>
         <button class="btn sm" data-act="rankMove" data-id="${esc(r.rank)}" data-dir="-1" ${i===0?'disabled':''}>↑</button><button class="btn sm" data-act="rankMove" data-id="${esc(r.rank)}" data-dir="1" ${i===g.length-1?'disabled':''}>↓</button>
-        <button class="btn sm" data-act="newPrize" data-rank="${esc(r.rank==='（順位なし）'?'':r.rank)}">＋ この順位に追加</button></div>
+        <button class="btn sm" data-act="newPrize" data-rank="${esc(r.rank==='（順位なし）'?'':r.rank)}">＋ この順位に追加</button></div></div>
       <div class="list">${r.items.map(item).join('')}</div></div>`).join('')
     :`<div class="empty">${isEv?'まだ賞品がありません。「📥 テンプレから読み込む」で、いつもの賞品をまとめて入れられます。':'まだ賞品がありません。「＋ 賞品を追加」から入れてください。'}</div>`}
     ${xs.length?`<div class="card" style="margin-top:14px"><div class="row"><b>合計</b><span class="sp"></span><b style="font-size:18px">${yen(total)}</b></div>
-      ${g.map(r=>`<div class="row muted"><span>${esc(r.rank)}</span><span class="sp"></span><span>${yen(prizeSum(r.items))}</span></div>`).join('')}</div>`:''}`;
+      ${g.map(r=>`<div class="row" style="flex-wrap:nowrap;margin-top:2px"><span>${esc(r.rank)}</span><span class="muted">${teamsOf(t.ev||t.set,r.rank)}チーム</span><span class="sp"></span><b>${yen(prizeSum(r.items))}</b></div>`).join('')}</div>`:''}`;
+}
+/* 賞品タブ：大会ごとの賞品シート一覧 */
+function prizeCard(ev){
+  const xs=prizeOf('event',ev.id), g=prizeGroups(xs), total=prizeSum(xs), dn=xs.filter(x=>x.done).length, bud=ev.prize_budget;
+  return `<div class="card ev" data-act="openPrize" data-id="${ev.id}" style="border-left:4px solid ${evColor(ev.id)}">
+    <div class="row"><span class="nm">${esc(evName(ev))}</span><span class="sp"></span><span class="muted">${md(ev.date)}・${rel(ev.date)}</span></div>
+    ${xs.length?`<div class="row" style="margin-top:2px"><b style="font-size:20px">${yen(total)}</b><span class="sp"></span>${bud?`<span class="${total>bud?'late':'muted'}" style="font-size:13px;font-weight:600">${total>bud?`${yen(total-bud)} オーバー`:`残り ${yen(bud-total)}`}</span>`:''}</div>
+      <div class="chips" style="gap:4px;margin-top:4px">${g.map(r=>`<span class="tag gray">${esc(r.rank)} ${yen(prizeSum(r.items))}</span>`).join('')}</div>
+      <div class="prog"><i style="width:${Math.round(dn/xs.length*100)}%"></i></div><div class="meta"><span>手配済み ${dn}/${xs.length}品</span></div>`
+    :'<div class="muted" style="margin-top:4px">まだ賞品が入っていません</div>'}
+  </div>`;
+}
+function viewPrizes(){
+  const t=today(), up=S.events.filter(e=>e.date>=t).sort((a,b)=>a.date<b.date?-1:1), past=S.events.filter(e=>e.date<t).sort((a,b)=>a.date>b.date?-1:1);
+  const none=up.filter(e=>!prizeOf('event',e.id).length).length;
+  return `<div class="row"><span class="muted">大会ごとの賞品シートの一覧です。カードを押すとシートが開きます。</span><span class="sp"></span><button class="btn sm" data-act="tab" data-id="templates">賞品テンプレを管理</button></div>
+    <div class="stat" style="margin-top:10px"><div class="card"><div class="muted">これからの大会の合計</div><b>${yen(up.reduce((a,e)=>a+prizeSum(prizeOf('event',e.id)),0))}</b></div>
+      <div class="card"><div class="muted">賞品が未入力の大会</div><b>${none}件</b></div></div>
+    <h2>これからの大会 <span class="n">${up.length}件</span></h2>${up.length?`<div class="grid">${up.map(prizeCard).join('')}</div>`:'<div class="empty">ありません</div>'}
+    <h2>終わった大会 <span class="n">${past.length}件</span></h2>${past.length?`<div class="grid">${past.map(prizeCard).join('')}</div>`:'<div class="empty">ありません</div>'}`;
 }
 function editPrize(id,rank=''){
   const t=prizeTarget(); if(!t) return;
@@ -830,7 +862,7 @@ function editPrize(id,rank=''){
     <div class="f"><label>賞品名</label><input name="name" value="${esc(base.name)}" required></div>
     <div class="f"><label>商品ページのリンク（任意）</label><input name="url" type="url" value="${esc(base.url)}" placeholder="https://..."></div>
     <div class="f2"><div class="f"><label>予算（1個あたり・円）</label><input name="price" type="number" min="0" step="1" value="${Number(base.price||0)}"></div>
-      <div class="f"><label>個数</label><input name="qty" type="number" min="0" step="1" value="${Number(base.qty??1)}"></div></div>
+      <div class="f"><label>1チームあたりの個数</label><input name="qty" type="number" min="0" step="1" value="${Number(base.qty??1)}"></div></div>
     <div class="f2"><div class="f"><label>発注マニュアルの名前（任意）</label><input name="manual_name" value="${esc(base.manual_name)}" placeholder="例：【マニュアル】賞状発注"></div>
       <div class="f"><label>発注マニュアルのリンク</label><input name="manual_url" type="url" value="${esc(base.manual_url)}" placeholder="https://docs.google.com/..."></div></div>
     <div class="f"><label>メモ</label><textarea name="memo">${esc(base.memo)}</textarea></div>`,fd=>{
@@ -849,7 +881,9 @@ function prizeLoad(){
   openModal('テンプレから読み込む',`
     <div class="f"><label>読み込む賞品テンプレ</label><select name="set">${all.map(p=>`<option value="${p.id}">${esc(p.name)}（${prizeOf('set',p.id).length}品・${yen(prizeSum(prizeOf('set',p.id)))}）</option>`).join('')}</select></div>
     ${has?`<div class="f"><label>いまシートにある ${has}品 は</label><select name="mode"><option value="add">残したまま、下に足す</option><option value="replace">「固定」の賞品だけ入れかえる（オリジナルは残す）</option></select></div>`:''}`,fd=>{
-      const src=prizeOf('set',fd.set), cur=prizeOf('event',t.id);
+      const src=prizeOf('set',fd.set), cur=prizeOf('event',t.id), so=S.prize_sets.find(p=>p.id===fd.set), ev=evById(t.id), add={};
+      src.forEach(x=>{add[rk(x)]=teamsOf(so,rk(x))});
+      put('events',{...ev,prize_teams:fd.mode==='replace'?{...teamsMap(ev),...add}:{...add,...teamsMap(ev)}});
       if(fd.mode==='replace'){const ids=cur.filter(x=>x.fixed).map(x=>x.id);if(ids.length)del('prize_items',ids)}
       const keep=fd.mode==='replace'?cur.filter(x=>!x.fixed):cur, base=keep.length?Math.max(...keep.map(x=>x.sort||0))+1:0;
       put('prize_items',src.map((x,i)=>({...x,id:uid(),event_id:t.id,set_id:null,done:false,sort:base+i})));
@@ -865,9 +899,10 @@ function prizeSaveAsSet(){
     <label class="ck"><input type="checkbox" name="all"> オリジナルの賞品もテンプレに入れる（ふつうは「固定」だけ）</label>`,fd=>{
       const src=prizeOf('event',t.id).filter(x=>fd.all||x.fixed);
       if(!src.length){toast('テンプレに入れる賞品がありません（「固定」の賞品がありません）');return}
-      let sid=fd.to;
-      if(!sid){const n=(fd.name||'').trim();if(!n){toast('名前を入れてください');return}sid=uid();put('prize_sets',{id:sid,name:n,memo:'',sort:S.prize_sets.length})}
-      else{const old=prizeOf('set',sid).map(x=>x.id);if(!confirm('上書きすると、そのテンプレの今の中身は消えます。よろしいですか？'))return;if(old.length)del('prize_items',old)}
+      let sid=fd.to; const ev=evById(t.id), tm={}; src.forEach(x=>{tm[rk(x)]=teamsOf(ev,rk(x))});
+      if(!sid){const n=(fd.name||'').trim();if(!n){toast('名前を入れてください');return}sid=uid();put('prize_sets',{id:sid,name:n,memo:'',sort:S.prize_sets.length,prize_teams:tm})}
+      else{const old=prizeOf('set',sid).map(x=>x.id);if(!confirm('上書きすると、そのテンプレの今の中身は消えます。よろしいですか？'))return;if(old.length)del('prize_items',old);
+        put('prize_sets',{...S.prize_sets.find(p=>p.id===sid),prize_teams:tm})}
       put('prize_items',src.map((x,i)=>({...x,id:uid(),event_id:null,set_id:sid,done:false,sort:i})));
       closeModal(); toast('テンプレとして保存しました');
   });
@@ -1007,9 +1042,9 @@ function viewStaff(){
 }
 
 /* ---------- 全体の描画 ---------- */
-const TABS=[['home','ホーム'],['calendar','カレンダー'],['events','大会'],['routines','繰り返しタスク'],['chat','チャット'],['report','実績'],['templates','テンプレ'],['settings','設定']];
+const TABS=[['home','ホーム'],['calendar','カレンダー'],['events','大会'],['prizes','賞品'],['routines','繰り返しタスク'],['chat','チャット'],['report','実績'],['templates','テンプレ'],['settings','設定']];
 function render(){
-  const views={home:viewHome,calendar:viewCalendar,events:()=>ui.prize?viewPrize():ui.eventId?viewEvent():viewEvents(),routines:viewRoutines,chat:viewChat,report:viewReport,templates:()=>ui.prize?viewPrize():viewTemplates(),settings:viewSettings};
+  const views={home:viewHome,calendar:viewCalendar,events:()=>ui.prize?viewPrize():ui.eventId?viewEvent():viewEvents(),prizes:()=>ui.prize?viewPrize():viewPrizes(),routines:viewRoutines,chat:viewChat,report:viewReport,templates:()=>ui.prize?viewPrize():viewTemplates(),settings:viewSettings};
   const y=window.scrollY;
   document.getElementById('app').innerHTML=`
     <header><div class="bar"><img class="logo" src="logo.png" alt="MM Tasks"><h1>MM-Tasks</h1>${DB.mode==='local'?'<span class="badge">お試しモード</span>':''}</div>
@@ -1309,7 +1344,7 @@ const ACT={
   editRoutine:d=>editRoutine(d.id), newRoutine:()=>editRoutine(null),
   openEvent:d=>{ui.tab='events';ui.eventId=d.id;ui.prize=null;render();window.scrollTo(0,0)},
   back:()=>{ui.eventId=null;render()},
-  openPrize:d=>{ui.tab='events';ui.eventId=d.id;ui.prize={kind:'event',id:d.id};render();window.scrollTo(0,0)},
+  openPrize:d=>{ui.prizeFromList=d.from==='list';if(ui.tab!=='prizes'){ui.tab='events';ui.eventId=ui.prizeFromList?null:d.id}ui.prize={kind:'event',id:d.id};render();window.scrollTo(0,0)},
   openPrizeSet:d=>{ui.tab='templates';ui.prize={kind:'set',id:d.id};render();window.scrollTo(0,0)},
   prizeBack:()=>{ui.prize=null;render();window.scrollTo(0,0)},
   editPrize:d=>editPrize(d.id),
@@ -1379,6 +1414,8 @@ document.addEventListener('change',e=>{const el=e.target;if(!el.dataset||!el.dat
 /* 賞品：手配済みのチェック／予算の上限 */
 document.addEventListener('change',e=>{const el=e.target;
   if(el.dataset&&el.dataset.prizedone){const x=S.prize_items.find(y=>y.id===el.dataset.prizedone);if(x)put('prize_items',{...x,done:el.checked});return}
+  if(el.dataset&&el.dataset.inline==='prizeTeams'){const t=prizeTarget();const o=t&&(t.ev||t.set);if(!o)return;const v=el.value===''?1:Math.max(0,parseInt(el.value,10)||0);
+    put(t.kind==='event'?'events':'prize_sets',{...o,prize_teams:{...teamsMap(o),[el.dataset.rank]:v}});return}
   if(el.dataset&&el.dataset.inline==='prizeBudget'){const ev=evById(el.dataset.id);if(!ev)return;const v=el.value===''?null:Math.max(0,parseInt(el.value,10)||0);
     put('events',{...ev,prize_budget:v});toast(v==null?'予算の上限を消しました':`予算の上限を${yen(v)}にしました`)}});
 /* 大会形式・場所の色を変える */
