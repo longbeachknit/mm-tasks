@@ -271,7 +271,7 @@ const CONFIG = {
   SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV2cHF0eWJ5Y3F5ZnllYmJ4Zmh1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMyNTg0MTYsImV4cCI6MjEwODgzNDQxNn0.fqJtAK23WT9wAYJDx3hrk-HAjQFvtr_RKopYqHmvnM8',
 };
 
-const APP_VERSION='20261104-113553';   // 反映のたびに変える（新しい版のお知らせに使う）
+const APP_VERSION='20261207-213752';   // 反映のたびに変える（新しい版のお知らせに使う）
 const OPTIONAL_TABLES=['event_colors','prize_sets','prize_items'];   // まだ Supabase に無くてもアプリは動く
 const TABLES = ['members','template_sets','categories','templates','events','tasks','routines','routine_checks','comments','comment_reads','event_colors','prize_sets','prize_items'];
 const S = {members:[],template_sets:[],categories:[],templates:[],events:[],tasks:[],routines:[],routine_checks:[],comments:[],comment_reads:[],event_colors:[],prize_sets:[],prize_items:[],staff:[]};
@@ -794,6 +794,29 @@ function prizeMove(id,dir){const x=S.prize_items.find(y=>y.id===id);if(!x)return
   const a=xs.indexOf(same[i]),b=xs.indexOf(same[j]);[xs[a],xs[b]]=[xs[b],xs[a]];renumber(xs)}
 function rankMove(rank,dir){const t=prizeTarget();const g=prizeGroups(prizeOf(t.kind,t.id));const i=g.findIndex(r=>r.rank===rank),j=i+dir;if(j<0||j>=g.length)return;
   [g[i],g[j]]=[g[j],g[i]];renumber(g.flatMap(r=>r.items))}
+/* 順位の名前を変える／順位ごと消す（順位は賞品1つずつに書かれているので、その順位の賞品をまとめて書きかえる） */
+function rankEdit(rank){
+  const t=prizeTarget(); if(!t) return; const o=t.ev||t.set;
+  const xs=prizeOf(t.kind,t.id), g=prizeGroups(xs), grp=g.find(r=>r.rank===rank); if(!grp) return;
+  const isNone=rank==='（順位なし）', items=grp.items;
+  const ranks=[...new Set([...g.map(r=>r.rank).filter(r=>r!=='（順位なし）'&&r!==rank),...RANKS])];
+  openModal('順位を変更',`
+    <div class="f"><label>順位の名前</label><input name="rank" list="rankopts" value="${esc(isNone?'':rank)}" placeholder="例：優勝（空にすると「順位なし」）">${datalist('rankopts',ranks)}</div>
+    <div class="muted">この順位の賞品 ${items.length}品 の順位が、まとめて変わります。すでにある順位の名前にすると、その順位にまとめられます。</div>`,fd=>{
+      const nr=(fd.rank||'').trim(), nk=nr||'（順位なし）';
+      if(nk===rank){closeModal();return}
+      const merge=g.some(r=>r.rank===nk);
+      put('prize_items',items.map(x=>({...x,rank:nr})));
+      const tm={...teamsMap(o)};
+      if(rank in tm){if(!merge&&!(nk in tm))tm[nk]=tm[rank];delete tm[rank];put(t.kind==='event'?'events':'prize_sets',{...o,prize_teams:tm})}
+      closeModal(); toast(merge?`「${rank}」を「${nk}」にまとめました`:`順位を「${nk}」に変えました`);
+    },{danger:{label:'この順位を削除',fn:()=>{
+      if(!confirm(`「${rank}」の順位と、その中の賞品 ${items.length}品 をすべて削除します。元に戻せません。よろしいですか？`))return;
+      del('prize_items',items.map(x=>x.id));
+      const tm={...teamsMap(o)}; if(rank in tm){delete tm[rank];put(t.kind==='event'?'events':'prize_sets',{...o,prize_teams:tm})}
+      closeModal(); toast(`「${rank}」を削除しました`);
+    }}});
+}
 function viewPrize(){
   const t=prizeTarget(); if(!t||(!t.ev&&!t.set)){ui.prize=null;return ui.tab==='events'?viewEvents():ui.tab==='prizes'?viewPrizes():viewTemplates()}
   const xs=prizeOf(t.kind,t.id), g=prizeGroups(xs), isEv=t.kind==='event';
@@ -829,6 +852,7 @@ function viewPrize(){
       <div class="ph"><div class="row"><b>${esc(r.rank)}</b><label class="tm"><input class="mini" type="number" min="0" step="1" value="${teamsOf(t.ev||t.set,r.rank)}" data-inline="prizeTeams" data-rank="${esc(r.rank)}" title="この順位のチーム数">チーム</label><span class="sp"></span><b class="rt">${yen(prizeSum(r.items))}</b></div>
         <div class="row"><span class="muted">${r.items.length}品・1チーム ${yen(r.items.reduce((a,x)=>a+prizeUnit(x),0))}</span><span class="sp"></span>
         <button class="btn sm" data-act="rankMove" data-id="${esc(r.rank)}" data-dir="-1" ${i===0?'disabled':''}>↑</button><button class="btn sm" data-act="rankMove" data-id="${esc(r.rank)}" data-dir="1" ${i===g.length-1?'disabled':''}>↓</button>
+        <button class="btn sm" data-act="rankEdit" data-id="${esc(r.rank)}">順位を変更</button>
         <button class="btn sm" data-act="newPrize" data-rank="${esc(r.rank==='（順位なし）'?'':r.rank)}">＋ この順位に追加</button></div></div>
       <div class="list">${r.items.map(item).join('')}</div></div>`).join('')
     :`<div class="empty">${isEv?'まだ賞品がありません。「テンプレから読み込む」で、いつもの賞品をまとめて入れられます。':'まだ賞品がありません。「＋ 賞品を追加」から入れてください。'}</div>`}
@@ -1356,6 +1380,7 @@ const ACT={
   newPrize:d=>editPrize(null,d.rank||''),
   prizeMove:d=>prizeMove(d.id,Number(d.dir)),
   rankMove:d=>rankMove(d.id,Number(d.dir)),
+  rankEdit:d=>rankEdit(d.id),
   prizeLoad:()=>prizeLoad(),
   prizeSave:()=>prizeSaveAsSet(),
   newPrizeSet:()=>editPrizeSet(null),
